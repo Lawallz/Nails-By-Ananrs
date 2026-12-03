@@ -12,8 +12,10 @@ export async function fetch(req: Request) {
     const input=await readJson(req);
     const user=await identity(req);
     if(input.action==='session')return Response.json({data:{admin:!!user?.admin},error:null},{headers});
-    // Vercel overwrites this header. Never trust the client-supplied CF/XFF headers.
-    const ip=process.env.VERCEL ? req.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim() : '127.0.0.1';
+    // Both ingress providers set a trusted forwarding header; local development uses loopback.
+    const ip=process.env.VERCEL ? req.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim()
+      : process.env.RENDER ? req.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
+      : '127.0.0.1';
     if(input.table==='bookings'&&input.action==='insert'&&!user?.admin&&!isIP(ip||''))throw Object.assign(new Error('Não foi possível validar a origem.'),{status:400});
     const key=catalogKey(input,!!user);
     const cached=cachedCatalog(key);

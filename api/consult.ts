@@ -6,6 +6,7 @@ import { pool } from "../backend/database.js";
 function getClientIp(req: Request) {
   const ip = process.env.VERCEL
     ? req.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim()
+    : process.env.RENDER ? req.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
     : '127.0.0.1';
   return ip && isIP(ip) ? ip : null;
 }
