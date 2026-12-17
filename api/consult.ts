@@ -1,13 +1,10 @@
-import { isIP } from 'node:net';
+import { clientIp } from '../backend/ip.js';
 import { readJson } from '../backend/http.js';
 import { GoogleGenAI, Type, ThinkingLevel } from "@google/genai";
 import { pool } from "../backend/database.js";
 
 function getClientIp(req: Request) {
-  const ip = process.env.VERCEL
-    ? req.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim()
-    : '127.0.0.1';
-  return ip && isIP(ip) ? ip : null;
+  return clientIp(req);
 }
 
 // Shared atomic quotas survive cold starts and apply across all function instances.

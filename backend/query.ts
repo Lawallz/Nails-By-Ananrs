@@ -1,4 +1,4 @@
-import type { PoolClient } from 'pg';
+import type { PoolClient } from '@neondatabase/serverless';
 const readable: Record<string, string[]> = {
   services: ['id','name','price','duration','image','created_at','description'],
   ai_color_catalog: ['id','name','hex','created_at'],

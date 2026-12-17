@@ -11,7 +11,7 @@ export async function fetch(req:Request) {
       if(!rows[0])return new Response(null,{status:404});
       const contentType=serviceImageType(rows[0].content);
       if(!contentType)return new Response(null,{status:404});
-      return new Response(rows[0].content,{headers:{'Content-Type':contentType,'Cache-Control':'public, max-age=86400','Vercel-CDN-Cache-Control':'public, max-age=31536000, immutable','X-Content-Type-Options':'nosniff'}});
+      return new Response(rows[0].content,{headers:{'Content-Type':contentType,'Cache-Control':'public, max-age=86400','X-Content-Type-Options':'nosniff'}});
     }
     if(req.method!=='POST')return new Response(null,{status:405});
     if(!(await identity(req))?.admin)return new Response(null,{status:403});

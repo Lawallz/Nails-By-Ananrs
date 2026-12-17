@@ -13,6 +13,7 @@ function bridge(handler:(request:Request)=>Promise<Response>) {
     try {
       const headers=new Headers();
       for(const [key,value] of Object.entries(req.headers))if(value)headers.set(key,Array.isArray(value)?value.join(','):value);
+      if(!headers.has('cf-connecting-ip'))headers.set('cf-connecting-ip','127.0.0.1'); // local dev only
       const request=new Request(`http://${req.headers.host}${req.originalUrl}`,{method:req.method,headers,...(['GET','HEAD'].includes(req.method)?{}:{body:req.body})});
       const result=await handler(request);
       res.status(result.status);

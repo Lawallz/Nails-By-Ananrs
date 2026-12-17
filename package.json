@@ -14,6 +14,7 @@
     "@emailjs/browser": "^4.4.1",
     "@google/genai": "^2.16.0",
     "@neondatabase/auth": "0.6.0-beta",
+    "@neondatabase/serverless": "^1.2.2",
     "@supabase/supabase-js": "^2.112.0",
     "@tailwindcss/vite": "^4.1.14",
     "@vercel/functions": "^3.10.1",
@@ -39,6 +40,7 @@
     "tailwindcss": "^4.1.14",
     "tsx": "^4.21.0",
     "typescript": "~5.8.2",
-    "vite": "^6.2.3"
+    "vite": "^6.2.3",
+    "wrangler": "^4.175.0"
   }
 }
