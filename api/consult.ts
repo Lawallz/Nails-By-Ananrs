@@ -141,7 +141,7 @@ export async function fetch(req: Request) {
 
   if (!clientIp) return Response.json({error:'Origem inválida.'},{status:400});
 
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = process.env.GEMINI_API_KEY || process.env.VITE_GEMINI_API_KEY;
 
   if (!apiKey) {
     console.error("GEMINI_API_KEY não configurada no servidor.");
