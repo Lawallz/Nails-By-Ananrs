@@ -6,6 +6,8 @@ import {defineConfig} from 'vite';
 export default defineConfig(() => {
   return {
     plugins: [react(), tailwindcss()],
+    // Kept in step with the no-store rule in public/_headers.
+    build: { assetsDir: 'app' },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),

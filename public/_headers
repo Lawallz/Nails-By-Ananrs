@@ -3,3 +3,7 @@
   X-Frame-Options: SAMEORIGIN
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=()
+# During a deploy a missing script can briefly return index.html. Never let the CDN keep that copy.
+/app/*
+  Cache-Control: no-cache
+  Cloudflare-CDN-Cache-Control: no-store
