@@ -5,7 +5,7 @@
 - Ao trocar o serviço, o preço é atualizado para o valor do catálogo. Ao apenas reagendar, o valor original é mantido.
 - **Confirmar pelo WhatsApp** abre a conversa da cliente com serviço, data, horário e endereço. A administradora revisa e envia; abrir o link não registra entrega nem confirmação de leitura.
 - Bloqueie um dia inteiro ou um intervalo. Se houver cliente no período, reagende antes. Desbloquear libera o período para novos agendamentos.
-- A cliente escolhe a data clicando no calendário, de amanhã até 60 dias à frente. Domingos continuam como folga.
+- A cliente escolhe a data clicando no calendário, de amanhã até 60 dias à frente. Domingos são folga em todos os meses. Início dos atendimentos das 9h às 19h, almoço das 13h30 às 14h30 e 30 minutos reservados após cada atendimento (o intervalo também termina antes do almoço).
 - A administradora pode consultar os meses da agenda e criar agendamentos a partir de hoje. Agendamentos antigos não são apagados.
 - Resumo mensal mostra quantidade e valor agendado, sem representar pagamentos recebidos.
 - O catálogo agora aceita descrição breve, exibida nos detalhes do serviço no celular.

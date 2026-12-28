@@ -12,6 +12,12 @@ export async function fetch(req: Request) {
     const input=await readJson(req);
     const user=await identity(req);
     if(input.action==='session')return Response.json({data:{admin:!!user?.admin},error:null},{headers});
+    if(input.action==='my_bookings'){
+      // Fixed query scoped to the verified session: no client-supplied filters, no notes or payments.
+      if(!user)throw Object.assign(new Error('Entre na sua conta para ver seus agendamentos.'),{status:401});
+      const {rows}=await pool.query('SELECT id,service_name,price,date,time,status FROM public.bookings WHERE user_id=$1 ORDER BY date DESC,time DESC LIMIT 100',[user.id]);
+      return Response.json({data:rows,error:null},{headers});
+    }
     const ip=clientIp(req);
     if(input.table==='bookings'&&input.action==='insert'&&!user?.admin&&!ip)throw Object.assign(new Error('Não foi possível validar a origem.'),{status:400});
     const key=catalogKey(input,!!user);

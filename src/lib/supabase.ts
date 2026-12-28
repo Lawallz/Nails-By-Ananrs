@@ -24,10 +24,18 @@ export async function isAdmin() {
   if(result.error)throw result.error;
   return !!result.data?.admin;
 }
+export type CustomerBooking={id:string;service_name:string;price:number;date:string;time:string;status:'scheduled'|'confirmed'|'completed'|'cancelled'|'no_show'};
+export async function myBookings():Promise<CustomerBooking[]> {
+  const response=await fetch('/api/data',{method:'POST',headers:{'Content-Type':'application/json',...await authorizationHeaders()},body:JSON.stringify({action:'my_bookings'})});
+  const result=await response.json();
+  if(result.error)throw result.error;
+  return result.data;
+}
 type Result={data:any;error:any;status:number};
 class Query implements PromiseLike<Result> {
   private input:any;
   private signal?:AbortSignal;
+  private withSession=window.location.pathname.startsWith('/gestao-ananrs');
   constructor(table:string){this.input={table,action:'select',filters:[],orders:[]};}
   select(columns='*'){this.input.columns=columns;return this;}
   insert(values:unknown){this.input.action='insert';this.input.values=values;return this;}
@@ -42,10 +50,11 @@ class Query implements PromiseLike<Result> {
   order(column:string,options:{ascending?:boolean}={}){this.input.orders.push({column,ascending:options.ascending!==false});return this;}
   range(start:number,end:number){this.input.offset=start;this.input.limit=end-start+1;return this;}
   single(){this.input.single=true;return this;}
+  asCustomer(signedIn:boolean){this.withSession=signedIn;return this;}
   abortSignal(signal:AbortSignal){this.signal=signal;return this;}
   private async run():Promise<Result>{
     try {
-      const headers=window.location.pathname.startsWith('/gestao-ananrs')?await authorizationHeaders():{};
+      const headers=this.withSession?await authorizationHeaders():{};
       const response=await fetch('/api/data',{method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(this.input),signal:this.signal});
       return {...await response.json(),status:response.status};
     } catch(e:any){return {data:null,error:{message:e.name==='AbortError'?'Consulta cancelada.':'Não foi possível conectar. Tente novamente.',name:e.name},status:0};}

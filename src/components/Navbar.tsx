@@ -21,6 +21,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, onOpenB
     { id: "servicos", label: "Serviços" },
     { id: "portfolio", label: "Portfólio" },
     { id: "ai-stylist", label: "Consultor AI" },
+    { id: "conta", label: "Minha conta" },
   ];
 
   const instagramUrl = "https://www.instagram.com/nailsby.ananrs"; 

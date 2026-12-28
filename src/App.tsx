@@ -5,13 +5,19 @@ const ServicesView = lazy(() => import("./components/ServicesView").then(m => ({
 const PortfolioView = lazy(() => import("./components/PortfolioView").then(m => ({default:m.PortfolioView})));
 const AIStylistView = lazy(() => import("./components/AIStylistView").then(m => ({default:m.AIStylistView})));
 const BookingWizard = lazy(() => import("./components/BookingWizard").then(m => ({default:m.BookingWizard})));
+const CustomerAccount = lazy(() => import("./components/CustomerAccount").then(m => ({default:m.CustomerAccount})));
 const AdminView = lazy(() => import("./components/AdminView").then(m => ({default:m.AdminView})));
 const AdminProtected = lazy(() => import("./components/AdminProtected").then(m => ({default:m.AdminProtected})));
 import { Sparkles, Calendar, Heart, ShieldAlert, Award, FileText, CheckCircle2, Phone, Smile } from "lucide-react";
 import { Service, Booking } from "./types";
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<string>("inicio");
+  const [activeTab, setTab] = useState<string>(() => window.location.pathname === "/minha-conta" ? "conta" : "inicio");
+  const setActiveTab = (tab: string) => {
+    // The account has its own address, used by the links sent by e-mail.
+    window.history.replaceState({}, "", tab === "conta" ? "/minha-conta" : "/");
+    setTab(tab);
+  };
   const [preselectedService, setPreselectedService] = useState<Service | null>(null);
   const [pastBookings, setPastBookings] = useState<Booking[]>([]);
   const [showHistory, setShowHistory] = useState(false);
@@ -125,11 +131,16 @@ export default function App() {
           </div>
         )}
 
+        {activeTab === "conta" && (
+          <CustomerAccount onBook={handleOpenBookingTab} />
+        )}
+
         {activeTab === "agendar" && (
           <div className="animate-in fade-in slide-in-from-bottom-2 duration-500">
             <BookingWizard 
               preselectedService={preselectedService}
               onClearPreselectedService={() => setPreselectedService(null)}
+              onOpenAccount={() => setActiveTab("conta")}
               onBookingSuccess={() => {
                 loadPastBookings();
               }}
@@ -204,7 +215,7 @@ export default function App() {
             <span className="text-[#e2c56f]">Artistry in Every Detail.</span>
           </div>
           <address className="not-italic text-zinc-300">Rua Julio de Mesquita, 658, São Bernardo do Campo</address>
-          <p className="text-zinc-400">Atendimento com agendamento de segunda a sábado. Em dezembro, também aos domingos, das 7h às 22h.</p>
+          <p className="text-zinc-400">Atendimento com agendamento de segunda a sábado, com horários das 9h às 19h.</p>
           <p className="max-w-lg mx-auto leading-relaxed">
             Desenvolvido com sofisticação. Nossa biossegurança de autoclaves protege o seu estilo de vida enquanto restauramos e adornamos a beleza de suas mãos.
           </p>

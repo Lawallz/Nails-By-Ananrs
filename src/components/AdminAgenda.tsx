@@ -4,14 +4,14 @@ import { WeeklyAgenda } from './WeeklyAgenda';
 import { ManagedBooking, canEditSchedule, isInactive, reminderUrl, statuses } from '../lib/bookingOperations';
 import React, { useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
-import { confirmationUrl, bookingTimes, dateLabel, durationMinutes, isClosedSunday, studioToday } from '../lib/schedule';
+import { confirmationUrl, bookingTimes, dateLabel, durationMinutes, isSunday, studioToday } from '../lib/schedule';
 
 type Service = { id: string; name: string; price: number; duration: string; description?: string };
 type Booking = ManagedBooking;
 type Block = { id: string; date: string; start_time: string; end_time: string };
 const field = 'w-full rounded bg-zinc-900 border border-zinc-700 p-3 text-sm text-white';
 const button = 'rounded border border-zinc-700 px-3 py-2 text-sm hover:border-[#dec0b3] disabled:opacity-40';
-const empty = { service_id: '', date: '', time: '', client_name: '', client_phone: '' };
+const empty = { service_id: '', date: '', time: '', client_name: '', client_phone: '', user_id: null as string | null };
 type AgendaSection = 'calendar' | 'appointments' | 'new-booking' | 'blocks';
 export function AdminAgenda({ services, section, onNavigateToNewBooking }: { services: Service[]; section: AgendaSection; onNavigateToNewBooking: () => void }) {
   const [day, setDay] = useState(studioToday);
@@ -80,7 +80,7 @@ export function AdminAgenda({ services, section, onNavigateToNewBooking }: { ser
     onNavigateToNewBooking();
   };
   const repeat = (b: Booking) => {
-    setEditing(null); setForm({ service_id: b.service_id, date: '', time: '', client_name: b.client_name, client_phone: b.client_phone });
+    setEditing(null); setForm({ service_id: b.service_id, date: '', time: '', client_name: b.client_name, client_phone: b.client_phone, user_id: b.user_id });
     setNotice('Dados copiados para uma nova manutenção. Escolha a data e o horário.');
     onNavigateToNewBooking();
   };
@@ -91,11 +91,11 @@ export function AdminAgenda({ services, section, onNavigateToNewBooking }: { ser
   const save = (e: React.FormEvent) => {
     e.preventDefault();
     void run(async () => {
-      if (isClosedSunday(form.date)) throw new Error('Domingo é folga fora de dezembro.');
+      if (isSunday(form.date)) throw new Error('Domingo é folga.');
       const service = services.find(s => s.id === form.service_id);
       if (!service) throw new Error('Selecione um serviço disponível.');
       const fields = { service_id: service.id, service_name: service.name, price: service.price, date: form.date, time: form.time, client_name: form.client_name.trim(), client_phone: form.client_phone.trim() };
-      const query = editing ? supabase.from('bookings').update(fields).eq('id', editing.id) : supabase.from('bookings').insert({ id: crypto.randomUUID(), ...fields });
+      const query = editing ? supabase.from('bookings').update(fields).eq('id', editing.id) : supabase.from('bookings').insert({ id: crypto.randomUUID(), ...fields, ...(form.user_id ? { user_id: form.user_id } : {}) });
       const { data, error } = await query.select('id').single();
       if (error) throw error;
       if (!data) throw new Error('Agendamento não salvo. Confira seu acesso.');
@@ -132,10 +132,10 @@ export function AdminAgenda({ services, section, onNavigateToNewBooking }: { ser
           const date = `${month}-${String(i + 1).padStart(2, '0')}`;
           const n = bookings.filter(b => b.date === date && !isInactive(b.status)).length;
           const blocked = blocks.some(b => b.date === date);
-          return <button key={date} disabled={loading} aria-pressed={day === date} aria-label={`${dateLabel(date)}, ${n} agendamentos${blocked ? ', com bloqueio' : ''}${isClosedSunday(date) ? ', folga' : ''}`} onClick={() => selectDay(date)} className={`min-h-16 rounded border p-1 ${day === date ? 'border-[#dec0b3] bg-[#dec0b3]/15' : 'border-zinc-800'} ${isClosedSunday(date) ? 'text-zinc-500' : ''}`}><span>{i + 1}</span><span className="block text-[10px] text-[#dec0b3]">{n > 0 ? `${n} ag.` : ''}</span><span className="block text-[9px] text-amber-300">{blocked ? 'Bloq.' : isClosedSunday(date) ? 'Folga' : ''}</span></button>;
+          return <button key={date} disabled={loading} aria-pressed={day === date} aria-label={`${dateLabel(date)}, ${n} agendamentos${blocked ? ', com bloqueio' : ''}${isSunday(date) ? ', folga' : ''}`} onClick={() => selectDay(date)} className={`min-h-16 rounded border p-1 ${day === date ? 'border-[#dec0b3] bg-[#dec0b3]/15' : 'border-zinc-800'} ${isSunday(date) ? 'text-zinc-500' : ''}`}><span>{i + 1}</span><span className="block text-[10px] text-[#dec0b3]">{n > 0 ? `${n} ag.` : ''}</span><span className="block text-[9px] text-amber-300">{blocked ? 'Bloq.' : isSunday(date) ? 'Folga' : ''}</span></button>;
         })}
       </div>
-      <p className="text-xs text-zinc-400">Clique em uma data para consultar os agendamentos. Em dezembro, também há atendimento aos domingos.</p>
+      <p className="text-xs text-zinc-400">Clique em uma data para consultar os agendamentos. Domingos são folga.</p>
     </div>}
     </>}
     {section === 'appointments' && <>
@@ -170,14 +170,14 @@ export function AdminAgenda({ services, section, onNavigateToNewBooking }: { ser
       <fieldset disabled={busy} className="grid sm:grid-cols-2 gap-4">
         <label className="text-sm">Serviço<select className={field} required value={form.service_id} onChange={e => setForm({ ...form, service_id: e.target.value })}><option value="">Selecione</option>{!services.some(s => s.id === form.service_id) && form.service_id && <option value={form.service_id} disabled>Serviço removido — selecione outro</option>}{services.map(s => <option key={s.id} value={s.id}>{s.name} — R$ {s.price}</option>)}</select>{service && <span className="block mt-2 text-xs text-zinc-400 break-words">{service.name} · {service.duration}</span>}</label>
         <label className="text-sm">Data<input className={field} type="date" required min={studioToday()} value={form.date} onChange={e => setForm({ ...form, date: e.target.value, time: '' })} /></label>
-        <label className="text-sm">Horário<select className={field} required value={form.time} onChange={e => setForm({ ...form, time: e.target.value })}><option value="">Selecione</option>{bookingTimes(
+        <label className="text-sm">Horário<select className={field} required value={form.time} onChange={e => setForm({ ...form, time: e.target.value })}><option value="">Selecione</option>{editing && form.date === editing.date && !bookingTimes(form.date, 1, [], []).some(slot => slot.time === editing.time) && <option value={editing.time}>{editing.time} — horário atual</option>}{bookingTimes(
           form.date,
           durationMinutes(service?.duration || '60'),
           slots.filter(slot => slot.date === form.date && !(editing && slot.date === editing.date && slot.time === editing.time)),
           blocks.filter(block => block.date === form.date),
         ).map(slot => <option key={slot.time} disabled={slot.disabled} value={slot.time}>{slot.time}{slot.disabled ? ' — indisponível' : ''}</option>)}</select></label>
         <label className="text-sm">Nome da cliente<input className={field} required minLength={2} maxLength={120} value={form.client_name} onChange={e => setForm({ ...form, client_name: e.target.value })} /></label>
-        <label className="text-sm">WhatsApp<input className={field} type="tel" required maxLength={30} value={form.client_phone} onChange={e => setForm({ ...form, client_phone: e.target.value })} /></label>
+        <label className="text-sm">WhatsApp<input className={field} type="tel" required maxLength={30} value={form.client_phone} onChange={e => setForm({ ...form, client_phone: e.target.value, user_id: null })} /></label>
       </fieldset>
       <div className="flex gap-3"><button className={`${button} bg-[#dec0b3] text-zinc-950`} disabled={busy || loading} type="submit">{busy ? 'Salvando…' : editing ? 'Salvar alterações' : 'Criar agendamento'}</button>{editing && <button type="button" className={button} disabled={busy} onClick={() => { setEditing(null); setForm(empty); }}>Cancelar edição</button>}</div>
     </form>
@@ -189,7 +189,7 @@ export function AdminAgenda({ services, section, onNavigateToNewBooking }: { ser
     }); }}>
       <h3 className="text-[#dec0b3]">Bloquear agenda — {dateLabel(day)}</h3>
       <label className="block text-sm">Data do bloqueio<input type="date" min={studioToday()} className={`${field} mt-1`} value={day} onChange={e => selectDay(e.target.value)} /></label>
-      <p className="text-xs text-zinc-400">Bloqueios que coincidam com agendamentos existentes serão recusados; reagende as clientes primeiro.</p>
+      <p className="text-xs text-zinc-400">Bloqueios que coincidam com agendamentos existentes serão recusados; reagende as clientes primeiro. O almoço (13h30 às 14h30) já fica bloqueado todos os dias.</p>
       <label className="flex gap-2 text-sm"><input type="checkbox" checked={allDay} onChange={e => setAllDay(e.target.checked)} /> Dia inteiro</label>
       {!allDay && <div className="grid grid-cols-2 gap-3"><label>Início<input type="time" className={field} required value={blockStart} onChange={e => setBlockStart(e.target.value)} /></label><label>Fim<input type="time" className={field} required value={blockEnd} onChange={e => setBlockEnd(e.target.value)} /></label></div>}
       <button className={button} disabled={busy || loading || day < studioToday()}>Bloquear período</button>

@@ -4,13 +4,13 @@ const readable: Record<string, string[]> = {
   ai_color_catalog: ['id','name','hex','created_at'],
   booking_slots: ['date','time','duration_minutes'],
   schedule_blocks: ['id','date','start_time','end_time'],
-  bookings: ['id','service_id','service_name','price','date','time','client_name','client_phone','created_at','status','cancellation_reason','client_notes','paid_amount','client_phone_key'],
+  bookings: ['id','service_id','service_name','price','date','time','client_name','client_phone','created_at','status','cancellation_reason','client_notes','paid_amount','client_phone_key','user_id'],
   booking_payments: ['id','booking_id','amount','kind','method','paid_on','note','created_at'],
 };
 const writable: Record<string, string[]> = {
   services: ['id','name','price','duration','image','description'],
   schedule_blocks: ['id','date','start_time','end_time'],
-  bookings: ['id','service_id','service_name','price','date','time','client_name','client_phone','status','cancellation_reason','client_notes'],
+  bookings: ['id','service_id','service_name','price','date','time','client_name','client_phone','status','cancellation_reason','client_notes','user_id'],
   booking_payments: ['id','booking_id','amount','kind','method','paid_on','note'],
 };
 export type Query = { table: string; action: string; columns?: string; values?: Record<string, unknown>; filters?: {column:string;op:string;value:unknown}[]; orders?: {column:string;ascending:boolean}[]; offset?:number; limit?:number; single?:boolean };

@@ -1,7 +1,7 @@
 import { confirmationUrl, dateLabel, studioToday } from './schedule';
 export const statuses = { scheduled: 'Agendado', confirmed: 'Confirmado', completed: 'Concluído', cancelled: 'Cancelado', no_show: 'Falta' } as const;
 export type BookingStatus = keyof typeof statuses;
-export type ManagedBooking = { id: string; service_id: string; service_name: string; price: number; date: string; time: string; client_name: string; client_phone: string; client_phone_key: string; status: BookingStatus; client_notes: string; cancellation_reason: string; paid_amount: number };
+export type ManagedBooking = { id: string; service_id: string; service_name: string; price: number; date: string; time: string; client_name: string; client_phone: string; client_phone_key: string; user_id: string | null; status: BookingStatus; client_notes: string; cancellation_reason: string; paid_amount: number };
 export const paymentMethods = { pix: 'Pix', cash: 'Dinheiro', debit: 'Cartão de débito', credit: 'Cartão de crédito', transfer: 'Transferência', other: 'Outro' } as const;
 export type Payment = { id: string; booking_id: string; amount: number; kind: 'deposit' | 'payment' | 'refund'; method: keyof typeof paymentMethods; paid_on: string; note: string };
 export const paymentKinds = { deposit: 'Sinal', payment: 'Pagamento', refund: 'Estorno' } as const;

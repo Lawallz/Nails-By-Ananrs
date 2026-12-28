@@ -1,21 +1,24 @@
-import { bookingTimes, durationMinutes, studioToday } from "../lib/schedule";
+import { bookingTimes, durationMinutes, isSunday, studioToday } from "../lib/schedule";
 import { addDays } from "../lib/bookingOperations";
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { Clock, Calendar as CalendarIcon, User, Phone, CheckCircle2, ArrowRight, ArrowLeft, Send } from "lucide-react";
 import emailjs from "@emailjs/browser";
 import { Service, Booking } from "../types";
 import { supabase } from "../lib/supabase"; // Importação do Supabase
+import { AccountForm, Customer, loadCustomer } from "./CustomerAccount";
 
 interface BookingWizardProps {
   preselectedService: Service | null;
   onClearPreselectedService: () => void;
   onBookingSuccess: () => void;
+  onOpenAccount: () => void;
 }
 
 export const BookingWizard: React.FC<BookingWizardProps> = ({ 
   preselectedService, 
   onClearPreselectedService,
-  onBookingSuccess 
+  onBookingSuccess,
+  onOpenAccount
 }) => {
   const [step, setStep] = useState(1);
   const [selectedService, setSelectedService] = useState<Service | null>(null);
@@ -31,6 +34,14 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const [refreshAvailability, setRefreshAvailability] = useState(0);
   const submittingRef = useRef(false);
+  const [customer, setCustomer] = useState<Customer | null>(null);
+  const [showAccount, setShowAccount] = useState(false);
+  const applyCustomer = (value: Customer | null) => {
+    setCustomer(value);
+    if (value?.name) setClientName(current => current || value.name);
+  };
+  // The account is optional: a failed session check never blocks a booking.
+  useEffect(() => { void loadCustomer().then(applyCustomer).catch(() => {}); }, []);
   
   // Lista dinâmica de serviços vinda do Supabase (Admin)
   const [services, setServices] = useState<Service[]>([]);
@@ -112,12 +123,11 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
     for (let i = 1; i <= 60; i++) {
       const future = new Date(dateObj);
       future.setDate(dateObj.getDate() + i);
-      if (future.getDay() === 0 && future.getMonth() !== 11) continue;
-      
       const dayName = future.toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "");
       const dayNum = future.getDate();
       const monthName = future.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "");
       const fullIso = future.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+      if (isSunday(fullIso)) continue;
 
       list.push({
         id: fullIso,
@@ -163,7 +173,7 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
         clientName: clientName.trim(), clientPhone,
         createdAt: new Date().toISOString()
       };
-      const { error, status } = await supabase.from('bookings').insert({
+      const { error, status } = await supabase.from('bookings').asCustomer(!!customer).insert({
         id: newBooking.id, service_id: newBooking.serviceId,
         service_name: newBooking.serviceName, price: newBooking.price,
         date: newBooking.date, time: newBooking.time,
@@ -177,6 +187,9 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
           setSelectedTime("");
           setStep(2);
           setRefreshAvailability(value => value + 1);
+        } else if (status === 401) {
+          setCustomer(null);
+          setBookingError("Sua sessão expirou. Entre de novo na sua conta ou reserve sem ela.");
         } else {
           setBookingError("Não foi possível reservar. Confira os dados e tente novamente.");
         }
@@ -370,7 +383,7 @@ Aguardo a confirmação da agenda! Obrigada.`;
                     </div>
                   ))}
                 </div>
-                <p className="text-xs text-zinc-500">Escolha uma data disponível nos próximos 60 dias.</p>
+                <p className="text-xs text-zinc-500">Escolha uma data disponível nos próximos 60 dias. Domingos são folga.</p>
               </div>
 
               {/* Timeslot Choices Grid */}
@@ -396,7 +409,7 @@ Aguardo a confirmação da agenda! Obrigada.`;
                         }`}
                       >
                         <span>{time}</span>
-                        {disabled && <span className="text-[8px] tracking-normal font-sans font-normal normal-case opacity-60">(Ocupado)</span>}
+                        {disabled && <span className="text-[8px] tracking-normal font-sans font-normal normal-case opacity-60">(Indisponível)</span>}
                       </button>
                     ))}
                   </div>
@@ -433,13 +446,25 @@ Aguardo a confirmação da agenda! Obrigada.`;
           <div className="space-y-8" id="wizard-step-3">
             <div className="space-y-1.5">
               <h2 className="text-2xl font-serif text-white tracking-wide uppercase">Pronta para brilhar?</h2>
-              <p className="text-zinc-500 text-xs">Forneça seus dados de contato para darmos início ao faturamento da sua agenda.</p>
+              <p className="text-zinc-500 text-xs">Informe seus dados de contato. Seu horário fica sujeito à confirmação da Ana.</p>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
               
+              <div className="lg:col-span-7 space-y-5">
+              <div className="p-4 rounded border border-zinc-800 bg-zinc-950 text-sm text-zinc-300" id="wizard-account">
+                {customer ? (
+                  <p>Você está na conta <strong className="font-semibold text-white break-all">{customer.email}</strong>. Este agendamento vai aparecer em Minha conta.</p>
+                ) : (
+                  <div className="space-y-4">
+                    <p>Quer acompanhar este agendamento pelo site? Entre ou crie sua conta antes de reservar. É opcional.</p>
+                    <button type="button" className="text-[#dec0b3] underline py-1" aria-expanded={showAccount} onClick={() => setShowAccount(value => !value)}>{showAccount ? "Continuar sem conta" : "Entrar ou criar conta"}</button>
+                    {showAccount && <AccountForm onSignedIn={value => { applyCustomer(value); setShowAccount(false); }} />}
+                  </div>
+                )}
+              </div>
               {/* Form entries */}
-              <form onSubmit={handleSubmitBooking} className="lg:col-span-7 space-y-5" id="wizard-auth-form">
+              <form onSubmit={handleSubmitBooking} className="space-y-5" id="wizard-auth-form">
                 
                 <div className="space-y-2">
                   <label htmlFor="client-name" className="text-xs font-semibold tracking-wider text-zinc-300 uppercase block">Seu Nome Completo:</label>
@@ -531,6 +556,7 @@ Aguardo a confirmação da agenda! Obrigada.`;
                 </div>
 
               </form>
+              </div>
 
               {/* Booking Summary Box: Right side */}
               <div className="lg:col-span-5 bg-[#090808] border border-zinc-900 p-5 rounded space-y-5" id="wizard-checkout-summary">
@@ -566,8 +592,8 @@ Aguardo a confirmação da agenda! Obrigada.`;
                     <CheckCircle2 className="w-3.5 h-3.5" />
                   </div>
                   <div>
-                    <span className="text-[10px] font-bold text-zinc-200 uppercase block">Garantia Atendimento</span>
-                    <span className="text-[10px] text-zinc-500 block leading-tight mt-0.5">Sua reserva assegura tempo dedicado exclusivo sem esperas.</span>
+                    <span className="text-[10px] font-bold text-zinc-200 uppercase block">Sujeito a confirmação</span>
+                    <span className="text-[10px] text-zinc-500 block leading-tight mt-0.5">O horário fica separado para você, e a Ana confirma o agendamento pelo WhatsApp.</span>
                   </div>
                 </div>
 
@@ -589,11 +615,12 @@ Aguardo a confirmação da agenda! Obrigada.`;
             </div>
 
             <div className="space-y-2">
-              <span className="text-[10px] text-[#dec0b3] uppercase tracking-[0.25em] font-bold block">Reserva Registrada Pré-confirmada!</span>
+              <span className="text-[10px] text-[#dec0b3] uppercase tracking-[0.25em] font-bold block">Agendamento sujeito a confirmação</span>
               <h2 className="text-3xl font-serif text-white uppercase leading-normal">Inspiradora Escolha, {confirmedBooking.clientName}!</h2>
-              <p className="text-zinc-500 text-xs leading-relaxed max-w-sm mx-auto">
-                Para consolidar o block de agenda e receber as instruções de chegada, clique no botão e acione nosso atendimento no WhatsApp.
+              <p className="text-zinc-300 text-sm leading-relaxed max-w-sm mx-auto">
+                Recebemos seu pedido e o horário está separado para você, mas ele ainda precisa ser confirmado pela Ana. Fale com ela pelo WhatsApp no botão abaixo.
               </p>
+              {customer && <p className="text-xs text-zinc-300">Acompanhe a confirmação em <button type="button" className="text-[#dec0b3] underline" onClick={onOpenAccount}>Minha conta</button>.</p>}
             </div>
 
             <div className="bg-zinc-950 border border-zinc-900 rounded p-5 text-left space-y-4 shadow-xl" id="confirmation-booking-ticket">
