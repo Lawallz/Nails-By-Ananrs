@@ -3,6 +3,8 @@ import React, { useState, useEffect, useRef } from "react";
 import { AdminAgenda } from "./AdminAgenda";
 import { AdminDashboard } from "./AdminDashboard";
 import { supabase } from "../lib/supabase";
+import { groupServices, joinServiceName, optionLabel, splitServiceName } from "../lib/serviceTopics";
+import { ServiceTopics } from "./ServiceTopics";
 import { Trash2, Plus, DollarSign, Calendar, Clock, User, Phone, Pencil, X, Loader2, LogOut, CheckCircle2, LayoutDashboard, CalendarDays, BriefcaseBusiness, ListChecks, CalendarPlus, CalendarX2, Wallet } from "lucide-react";
 
 interface Service {
@@ -19,7 +21,8 @@ export const AdminView: React.FC = () => {
   const [activeSection, setActiveSection] = useState<"overview" | "calendar" | "appointments" | "new-booking" | "blocks" | "finance" | "services">("overview");
   const [loading, setLoading] = useState(true);
 
-  const [newName, setNewName] = useState("");
+  const [newTopic, setNewTopic] = useState("");
+  const [newOption, setNewOption] = useState("");
   const [newPrice, setNewPrice] = useState("");
   const [newDuration, setNewDuration] = useState("");
   const [newImage, setNewImage] = useState("");
@@ -43,13 +46,14 @@ export const AdminView: React.FC = () => {
   }, [imageFile]);
 
   const resetForm = () => {
-    setEditingId(null); setNewDescription(""); setNewName(""); setNewPrice("");
+    setEditingId(null); setNewDescription(""); setNewTopic(""); setNewOption(""); setNewPrice("");
     setNewDuration(""); setNewImage(""); setImageFile(null);
     if (fileRef.current) fileRef.current.value = "";
   };
 
   const editService = (service: Service) => {
-    setNewDescription(service.description || ""); setEditingId(service.id); setNewName(service.name);
+    const { topic, option } = splitServiceName(service.name);
+    setNewDescription(service.description || ""); setEditingId(service.id); setNewTopic(topic); setNewOption(option);
     setNewPrice(String(service.price)); setNewDuration(service.duration);
     setNewImage(service.image); setImageFile(null); setFailure(""); setMessage("");
     if (fileRef.current) fileRef.current.value = "";
@@ -88,15 +92,15 @@ export const AdminView: React.FC = () => {
     if (busyRef.current) return;
     setFailure(""); setMessage("");
     const price = Number(newPrice.replace(",", "."));
-    if (!newName.trim() || !newDuration.trim() || !newPrice.trim() || !Number.isFinite(price) || price < 0) {
-      setFailure("Preencha nome, duração e um preço válido."); return;
+    if (!newTopic.trim() || !newDuration.trim() || !newPrice.trim() || !Number.isFinite(price) || price < 0) {
+      setFailure("Preencha categoria, duração e um preço válido."); return;
     }
     if (!imageFile && !newImage) { setFailure("Escolha uma foto para o serviço."); return; }
     busyRef.current = true; setSaving(true);
     try {
       let image = newImage;
       if (imageFile) image = await uploadServiceImage(imageFile);
-      const fields = { description: newDescription.trim(), name: newName.trim(), price, duration: newDuration.trim(), image };
+      const fields = { description: newDescription.trim(), name: joinServiceName(newTopic, newOption), price, duration: newDuration.trim(), image };
       const query = editingId
         ? supabase.from("services").update(fields).eq("id", editingId)
         : supabase.from("services").insert({ id: crypto.randomUUID(), ...fields });
@@ -173,15 +177,27 @@ export const AdminView: React.FC = () => {
                 
                 <fieldset disabled={saving} className="space-y-4 disabled:opacity-60">
                 <div className="space-y-1">
-                  <label className="text-[10px] uppercase text-zinc-400 font-semibold">Nome do Procedimento:</label>
-                  <input 
-                    type="text" 
+                  <label htmlFor="service-topic" className="text-[10px] uppercase text-zinc-400 font-semibold">Categoria:</label>
+                  <input
+                    id="service-topic" type="text" list="service-topic-list" autoComplete="off"
                     required
-                    placeholder="Ex: Banho de Gel" 
-                    value={newName} 
-                    onChange={e => setNewName(e.target.value)}
+                    placeholder="Ex: Alongamento"
+                    value={newTopic}
+                    onChange={e => setNewTopic(e.target.value)}
                     className="w-full bg-zinc-900 border border-zinc-800 rounded p-2.5 text-xs text-white focus:outline-none focus:border-[#dec0b3]"
                   />
+                  <datalist id="service-topic-list">{groupServices(services).map(topic => <option key={topic.key} value={topic.name} />)}</datalist>
+                </div>
+                <div className="space-y-1">
+                  <label htmlFor="service-option" className="text-[10px] uppercase text-zinc-400 font-semibold">Opção dentro da categoria:</label>
+                  <input
+                    id="service-option" type="text"
+                    placeholder="Ex: Simples, Decorado, Premium"
+                    value={newOption}
+                    onChange={e => setNewOption(e.target.value)}
+                    className="w-full bg-zinc-900 border border-zinc-800 rounded p-2.5 text-xs text-white focus:outline-none focus:border-[#dec0b3]"
+                  />
+                  <p className="text-xs text-zinc-400">Serviços com a mesma categoria aparecem juntos no site. Deixe a opção vazia se houver só um.</p>
                 </div>
 
                 <label className="block text-xs text-zinc-400">Descrição breve<textarea value={newDescription} maxLength={1000} onChange={e => setNewDescription(e.target.value)} className="w-full mt-1 bg-zinc-900 border border-zinc-800 rounded p-2.5 text-white" placeholder="Explique o procedimento para a cliente" /></label>
@@ -226,18 +242,18 @@ export const AdminView: React.FC = () => {
                 </fieldset>
               </form>
 
-              <div className="xl:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="xl:col-span-7">
                 {services.length === 0 ? (
-                  <div className="sm:col-span-2 p-6 bg-zinc-950 border border-zinc-900 rounded text-center text-zinc-500 text-xs">
+                  <div className="p-6 bg-zinc-950 border border-zinc-900 rounded text-center text-zinc-500 text-xs">
                     Nenhum serviço cadastrado na nuvem ainda. Adicione ao lado!
                   </div>
                 ) : (
-                  services.map((serv) => (
+                  <ServiceTopics services={services} gridClassName="grid grid-cols-1 sm:grid-cols-2 gap-4" renderService={(serv) => (
                     <div key={serv.id} className="bg-zinc-950 border border-zinc-900 p-4 rounded flex items-center justify-between gap-4">
                       <div className="flex items-center gap-3 min-w-0">
                         <img src={serv.image} alt={serv.name} className="w-12 h-12 rounded object-cover shrink-0 bg-zinc-900" referrerPolicy="no-referrer" />
                         <div className="min-w-0">
-                          <h4 className="font-serif text-sm font-semibold text-white truncate">{serv.name}</h4>
+                          <h4 className="font-serif text-sm font-semibold text-white break-words">{optionLabel(serv.name)}</h4>
                           <p className="text-[10px] text-zinc-500">{serv.duration} • <span className="text-[#dec0b3] font-bold">R$ {serv.price}</span></p>
                         </div>
                       </div>
@@ -252,7 +268,7 @@ export const AdminView: React.FC = () => {
                       </button>
                       </div>
                     </div>
-                  ))
+                  )} />
                 )}
               </div>
 

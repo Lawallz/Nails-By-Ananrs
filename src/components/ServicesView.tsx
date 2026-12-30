@@ -1,18 +1,17 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { Search, Clock, Phone, Sparkles, Filter, ChevronRight } from "lucide-react";
+import { Search, Clock, Phone, Sparkles, ChevronRight } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { Service } from "../types";
+import { optionLabel } from "../lib/serviceTopics";
+import { ServiceTopics } from "./ServiceTopics";
 
 interface ServicesViewProps {
   onSelectServiceForBooking: (service: Service) => void;
   onGoToStylist: () => void;
 }
 
-type ServiceCategoryFilter = "all" | "manicure" | "pedicure" | "alongamento" | "outros";
-
 export const ServicesView: React.FC<ServicesViewProps> = ({ onSelectServiceForBooking, onGoToStylist }) => {
   const [searchQuery, setSearchQuery] = useState("");
-  const [activeCategory, setActiveCategory] = useState<ServiceCategoryFilter>("all");
   const [services, setServices] = useState<Service[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -32,63 +31,10 @@ export const ServicesView: React.FC<ServicesViewProps> = ({ onSelectServiceForBo
     fetchServices();
   }, []);
 
-  const categories = [
-    { id: "all", label: "Todas" },
-    { id: "manicure", label: "Manicure & Banho" },
-    { id: "pedicure", label: "Pedicure" },
-    { id: "alongamento", label: "Alongamentos" },
-    { id: "outros", label: "Remoção & Reposição" },
-  ];
-
-// Filtragem definitiva: Ignora o banco e classifica estritamente pelo nome do serviço
-  const filteredServices = useMemo(() => {
-    return services.filter((service) => {
-      const query = searchQuery.toLowerCase().trim();
-      const name = service.name ? service.name.toLowerCase() : "";
-      const description = service.description ? service.description.toLowerCase() : "";
-      
-      const matchesSearch = name.includes(query) || description.includes(query);
-
-      // Se a aba for "all", mostra tudo que bate com a busca
-      if (activeCategory === "all") {
-        return matchesSearch;
-      }
-
-      let detectedCategory = "outros"; // Padrão ("Arte & Reposição")
-
-      // 1. Alongamentos (Prioridade máxima: qualquer variação de alongamento, fibra ou manutenção)
-      if (
-        name.includes("alongamento") || 
-        name.includes("fibra") || 
-        name.includes("manutenção")
-      ) {
-        detectedCategory = "alongamento";
-      } 
-      // 2. Pedicure / Pés
-      else if (
-        name.includes("pedicure") || 
-        name.includes("pé") || 
-        name.includes("pés") || 
-        name.includes("spa dos pés")
-      ) {
-        detectedCategory = "pedicure";
-      } 
-      // 3. Manicure / Mãos (Banho de gel, blindagem, manicure normal ou esmaltação geral)
-      else if (
-        name.includes("manicure") || 
-        name.includes("blindagem") || 
-        name.includes("banho de gel") || 
-        name.includes("esmaltação")
-      ) {
-        detectedCategory = "manicure";
-      }
-      // 4. O restante cai automaticamente em "outros" (Arte & Reposição)
-
-      const matchesCategory = detectedCategory === activeCategory;
-
-      return matchesSearch && matchesCategory;
-    });
-  }, [services, searchQuery, activeCategory]);
+  const query = searchQuery.toLowerCase().trim();
+  const filteredServices = useMemo(() => services.filter(service =>
+    (service.name || "").toLowerCase().includes(query) || (service.description || "").toLowerCase().includes(query)
+  ), [services, query]);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-16 text-left" id="services-view-container">
@@ -131,27 +77,6 @@ export const ServicesView: React.FC<ServicesViewProps> = ({ onSelectServiceForBo
           </button>
 
         </div>
-
-        <div className="flex flex-wrap items-center justify-start gap-2 border-t border-zinc-900/50 pt-4" id="services-category-tabs">
-          <div className="text-zinc-500 text-[11px] font-semibold uppercase tracking-wider mr-2 flex items-center gap-1.5 animate-pulse">
-            <Filter className="w-3 h-3" />
-            Filtrar:
-          </div>
-          {categories.map((cat) => (
-            <button
-              key={cat.id}
-              id={`service-filter-tab-${cat.id}`}
-              onClick={() => setActiveCategory(cat.id as ServiceCategoryFilter)}
-              className={`text-xs px-4 py-1.5 rounded transition-all duration-300 font-medium tracking-wide cursor-pointer ${
-                activeCategory === cat.id
-                  ? "bg-[#dec0b3] text-zinc-950 shadow-md"
-                  : "bg-[#0f0e0e] border border-zinc-900 text-zinc-400 hover:text-white hover:border-zinc-800"
-              }`}
-            >
-              {cat.label}
-            </button>
-          ))}
-        </div>
       </div>
 
       {/* 3. The Dynamic Services Grid */}
@@ -160,8 +85,8 @@ export const ServicesView: React.FC<ServicesViewProps> = ({ onSelectServiceForBo
           Carregando cardápio de serviços da nuvem...
         </div>
       ) : filteredServices.length > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8" id="services-grid-list">
-          {filteredServices.map((service) => {
+        <div className="max-w-5xl mx-auto" id="services-grid-list">
+          <ServiceTopics services={filteredServices} openAll={!!query} gridClassName="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" renderService={(service) => {
             return (
               <div 
                 key={service.id} 
@@ -177,10 +102,6 @@ export const ServicesView: React.FC<ServicesViewProps> = ({ onSelectServiceForBo
                     referrerPolicy="no-referrer"
                   />
                   
-                  <span className="absolute top-3 left-3 bg-[#0d0c0c]/90 text-[9px] tracking-[0.15em] uppercase text-[#dec0b3] font-semibold border border-[#dec0b3]/20 px-2.5 py-1 rounded">
-                    {service.category === "manicure" ? "Mãos" : service.category === "pedicure" ? "Pés" : service.category === "alongamento" ? "Extensão" : "Adicionais"}
-                  </span>
-
                   <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-[#0d0c0c] to-transparent"></div>
                 </div>
 
@@ -188,7 +109,7 @@ export const ServicesView: React.FC<ServicesViewProps> = ({ onSelectServiceForBo
                   <div className="space-y-2">
                     <div className="flex items-start justify-between gap-2">
                       <h3 className="text-xl font-serif text-white font-medium group-hover:text-[#dec0b3] transition-colors leading-tight">
-                        {service.name}
+                        {optionLabel(service.name)}
                       </h3>
                       <p className="text-lg font-serif font-semibold text-[#dec0b3] shrink-0">
                         R$ {service.price}
@@ -220,16 +141,16 @@ export const ServicesView: React.FC<ServicesViewProps> = ({ onSelectServiceForBo
 
               </div>
             );
-          })}
+          }} />
         </div>
       ) : (
         <div className="text-center p-16 rounded border border-zinc-900 bg-zinc-950/20 max-w-lg mx-auto" id="services-empty-results">
           <p className="text-zinc-500 font-serif italic text-base">Nenhum procedimento encontrado com os termos pesquisados.</p>
           <button 
-            onClick={() => { setSearchQuery(""); setActiveCategory("all"); }}
+            onClick={() => { setSearchQuery(""); }}
             className="mt-4 text-[#dec0b3] text-xs font-semibold underline underline-offset-4 uppercase tracking-wider hover:text-white transition-colors cursor-pointer"
           >
-            Limpar Filtros
+            Limpar busca
           </button>
         </div>
       )}

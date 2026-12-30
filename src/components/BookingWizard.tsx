@@ -4,6 +4,8 @@ import React, { useState, useEffect, useMemo, useRef } from "react";
 import { Clock, Calendar as CalendarIcon, User, Phone, CheckCircle2, ArrowRight, ArrowLeft, Send } from "lucide-react";
 import emailjs from "@emailjs/browser";
 import { Service, Booking } from "../types";
+import { optionLabel } from "../lib/serviceTopics";
+import { ServiceTopics } from "./ServiceTopics";
 import { supabase } from "../lib/supabase"; // Importação do Supabase
 import { AccountForm, Customer, loadCustomer } from "./CustomerAccount";
 
@@ -276,7 +278,7 @@ Aguardo a confirmação da agenda! Obrigada.`;
           <div className="space-y-6" id="wizard-step-1">
             <div className="space-y-1.5">
               <h2 className="text-2xl font-serif text-white tracking-wide uppercase">O que vamos criar hoje?</h2>
-              <p className="text-zinc-500 text-xs">Selecione um procedimento para moldar e esmaltar suas unhas.</p>
+              <p className="text-zinc-500 text-xs">Toque em uma categoria para ver as opções e os preços.</p>
             </div>
 
             {loadingServices ? (
@@ -284,8 +286,8 @@ Aguardo a confirmação da agenda! Obrigada.`;
                 Carregando serviços do painel administrativo...
               </div>
             ) : services.length > 0 ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4" id="wizard-services-grid">
-                {services.map((serv) => (
+              <div id="wizard-services-grid">
+                <ServiceTopics services={services} openServiceId={selectedService?.id} gridClassName="grid grid-cols-1 md:grid-cols-2 gap-4" renderService={(serv) => (
                   <div 
                     key={serv.id}
                     id={`wizard-service-row-${serv.id}`}
@@ -303,7 +305,7 @@ Aguardo a confirmação da agenda! Obrigada.`;
                         <img src={serv.image} alt={serv.name} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
                       </div>
                       <div className="text-left min-w-0">
-                        <h4 className="font-serif text-white text-sm font-semibold break-words">{serv.name}</h4>
+                        <h4 className="font-serif text-white text-sm font-semibold break-words">{optionLabel(serv.name)}</h4>
                         <details className="mt-2 text-xs text-zinc-400" onClick={e => e.stopPropagation()}><summary className="cursor-pointer text-[#dec0b3]">Ver detalhes do serviço</summary><p className="mt-2 break-words">{serv.name}. {serv.description || 'Procedimento personalizado conforme avaliação no estúdio.'} Duração prevista: {serv.duration}.</p></details>
                         <p className="text-zinc-500 text-[10px] mt-0.5">• {serv.duration}</p>
                       </div>
@@ -312,7 +314,7 @@ Aguardo a confirmação da agenda! Obrigada.`;
                       <span className="text-xs font-serif font-bold text-[#dec0b3]">R$ {serv.price}</span>
                     </div>
                   </div>
-                ))}
+                )} />
               </div>
             ) : (
               <div className="text-center py-12 text-zinc-500 text-xs">

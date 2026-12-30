@@ -1,3 +1,4 @@
+import { groupServices } from "../lib/serviceTopics";
 import { shiftMonth } from '../lib/bookingAnalytics';
 import { BookingOperations } from './BookingOperations';
 import { WeeklyAgenda } from './WeeklyAgenda';
@@ -168,7 +169,7 @@ export function AdminAgenda({ services, section, onNavigateToNewBooking }: { ser
     <form ref={formRef} onSubmit={save} className="rounded border border-zinc-800 p-5 space-y-4">
       <h3 className="text-[#dec0b3]">{editing ? 'Editar agendamento' : 'Novo agendamento'}</h3>
       <fieldset disabled={busy} className="grid sm:grid-cols-2 gap-4">
-        <label className="text-sm">Serviço<select className={field} required value={form.service_id} onChange={e => setForm({ ...form, service_id: e.target.value })}><option value="">Selecione</option>{!services.some(s => s.id === form.service_id) && form.service_id && <option value={form.service_id} disabled>Serviço removido — selecione outro</option>}{services.map(s => <option key={s.id} value={s.id}>{s.name} — R$ {s.price}</option>)}</select>{service && <span className="block mt-2 text-xs text-zinc-400 break-words">{service.name} · {service.duration}</span>}</label>
+        <label className="text-sm">Serviço<select className={field} required value={form.service_id} onChange={e => setForm({ ...form, service_id: e.target.value })}><option value="">Selecione</option>{!services.some(s => s.id === form.service_id) && form.service_id && <option value={form.service_id} disabled>Serviço removido — selecione outro</option>}{groupServices(services).map(topic => <optgroup key={topic.key} label={topic.name}>{topic.services.map(s => <option key={s.id} value={s.id}>{s.name} — R$ {s.price}</option>)}</optgroup>)}</select>{service && <span className="block mt-2 text-xs text-zinc-400 break-words">{service.name} · {service.duration}</span>}</label>
         <label className="text-sm">Data<input className={field} type="date" required min={studioToday()} value={form.date} onChange={e => setForm({ ...form, date: e.target.value, time: '' })} /></label>
         <label className="text-sm">Horário<select className={field} required value={form.time} onChange={e => setForm({ ...form, time: e.target.value })}><option value="">Selecione</option>{editing && form.date === editing.date && !bookingTimes(form.date, 1, [], []).some(slot => slot.time === editing.time) && <option value={editing.time}>{editing.time} — horário atual</option>}{bookingTimes(
           form.date,
