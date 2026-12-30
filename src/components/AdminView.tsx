@@ -2,10 +2,11 @@ import { uploadServiceImage } from "../lib/serviceImage";
 import React, { useState, useEffect, useRef } from "react";
 import { AdminAgenda } from "./AdminAgenda";
 import { AdminDashboard } from "./AdminDashboard";
+import { AdminCustomers } from "./AdminCustomers";
 import { supabase } from "../lib/supabase";
 import { groupServices, joinServiceName, optionLabel, splitServiceName } from "../lib/serviceTopics";
 import { ServiceTopics } from "./ServiceTopics";
-import { Trash2, Plus, DollarSign, Calendar, Clock, User, Phone, Pencil, X, Loader2, LogOut, CheckCircle2, LayoutDashboard, CalendarDays, BriefcaseBusiness, ListChecks, CalendarPlus, CalendarX2, Wallet } from "lucide-react";
+import { Trash2, Plus, DollarSign, Calendar, Clock, User, Phone, Pencil, X, Loader2, LogOut, CheckCircle2, LayoutDashboard, CalendarDays, BriefcaseBusiness, ListChecks, CalendarPlus, CalendarX2, Wallet, Users } from "lucide-react";
 
 interface Service {
   id: string;
@@ -18,7 +19,7 @@ interface Service {
 
 export const AdminView: React.FC = () => {
   const [services, setServices] = useState<Service[]>([]);
-  const [activeSection, setActiveSection] = useState<"overview" | "calendar" | "appointments" | "new-booking" | "blocks" | "finance" | "services">("overview");
+  const [activeSection, setActiveSection] = useState<"overview" | "calendar" | "appointments" | "new-booking" | "blocks" | "finance" | "services" | "customers">("overview");
   const [loading, setLoading] = useState(true);
 
   const [newTopic, setNewTopic] = useState("");
@@ -146,6 +147,7 @@ export const AdminView: React.FC = () => {
               { id: "appointments" as const, label: "Atendimentos", icon: ListChecks },
               { id: "new-booking" as const, label: "Novo agendamento", icon: CalendarPlus },
               { id: "blocks" as const, label: "Bloqueios", icon: CalendarX2 },
+              { id: "customers" as const, label: "Clientes", icon: Users },
               { id: "finance" as const, label: "Financeiro", icon: Wallet },
               { id: "services" as const, label: "Serviços", icon: BriefcaseBusiness },
             ].map(({ id, label, icon: Icon }) => (
@@ -164,6 +166,7 @@ export const AdminView: React.FC = () => {
                 onNavigateToNewBooking={() => setActiveSection("new-booking")}
               />
             )}
+            {activeSection === "customers" && <AdminCustomers />}
             {activeSection === "services" && (
 <div className="space-y-6 pt-8 border-t border-zinc-800">
             <h2 className="text-xl font-serif text-[#dec0b3] uppercase flex items-center gap-2">

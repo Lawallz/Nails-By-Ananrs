@@ -15,7 +15,7 @@ async function loadAuthorizationHeaders(): Promise<Record<string,string>> {
     method:'GET',credentials:'same-origin',cache:'no-store',
   });
   const data=await response.json();
-  if(!response.ok||typeof data?.token!=='string'||!data.token)throw new Error('Sessão expirada. Entre novamente.');
+  if(!response.ok||typeof data?.token!=='string'||!data.token)throw Object.assign(new Error('Sessão expirada. Entre novamente.'),{status:response.status===401||response.ok?401:0});
   return {Authorization:`Bearer ${data.token}`};
 }
 export async function isAdmin() {
@@ -24,13 +24,16 @@ export async function isAdmin() {
   if(result.error)throw result.error;
   return !!result.data?.admin;
 }
-export type CustomerBooking={id:string;service_name:string;price:number;date:string;time:string;status:'scheduled'|'confirmed'|'completed'|'cancelled'|'no_show'};
-export async function myBookings():Promise<CustomerBooking[]> {
-  const response=await fetch('/api/data',{method:'POST',headers:{'Content-Type':'application/json',...await authorizationHeaders()},body:JSON.stringify({action:'my_bookings'})});
+export type CustomerBooking={id:string;service_name:string;price:number;date:string;time:string;client_phone:string;status:'scheduled'|'confirmed'|'completed'|'cancelled'|'no_show'};
+export type RegisteredCustomer={id:string;name:string;email:string;phone:string;created_at:string|null;bookings:number;stamps:number;last_visit:string|null;next_visit:string|null};
+async function action(name:string) {
+  const response=await fetch('/api/data',{method:'POST',headers:{'Content-Type':'application/json',...await authorizationHeaders()},body:JSON.stringify({action:name})});
   const result=await response.json();
   if(result.error)throw result.error;
   return result.data;
 }
+export const myBookings=():Promise<CustomerBooking[]>=>action('my_bookings');
+export const listCustomers=():Promise<{customers:RegisteredCustomer[];complete:boolean}>=>action('customers');
 type Result={data:any;error:any;status:number};
 class Query implements PromiseLike<Result> {
   private input:any;
@@ -57,7 +60,7 @@ class Query implements PromiseLike<Result> {
       const headers=this.withSession?await authorizationHeaders():{};
       const response=await fetch('/api/data',{method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(this.input),signal:this.signal});
       return {...await response.json(),status:response.status};
-    } catch(e:any){return {data:null,error:{message:e.name==='AbortError'?'Consulta cancelada.':'Não foi possível conectar. Tente novamente.',name:e.name},status:0};}
+    } catch(e:any){if(e.status===401)return {data:null,error:{message:e.message,code:'401'},status:401};return {data:null,error:{message:e.name==='AbortError'?'Consulta cancelada.':'Não foi possível conectar. Tente novamente.',name:e.name},status:0};}
   }
   then<T=Result,U=never>(resolve?:((r:Result)=>T|PromiseLike<T>)|null,reject?:((e:any)=>U|PromiseLike<U>)|null):Promise<T|U>{return this.run().then(resolve,reject);}
 }

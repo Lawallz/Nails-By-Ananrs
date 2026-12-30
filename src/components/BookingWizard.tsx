@@ -6,7 +6,8 @@ import emailjs from "@emailjs/browser";
 import { Service, Booking } from "../types";
 import { optionLabel } from "../lib/serviceTopics";
 import { ServiceTopics } from "./ServiceTopics";
-import { supabase } from "../lib/supabase"; // Importação do Supabase
+import { supabase, myBookings } from "../lib/supabase";
+import { clearDraft, readDraft, saveDraft } from "../lib/bookingDraft";
 import { AccountForm, Customer, loadCustomer } from "./CustomerAccount";
 
 interface BookingWizardProps {
@@ -37,13 +38,16 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
   const [refreshAvailability, setRefreshAvailability] = useState(0);
   const submittingRef = useRef(false);
   const [customer, setCustomer] = useState<Customer | null>(null);
-  const [showAccount, setShowAccount] = useState(false);
+  const [checkingAccount, setCheckingAccount] = useState(true);
+  const [resuming, setResuming] = useState(false);
   const applyCustomer = (value: Customer | null) => {
     setCustomer(value);
-    if (value?.name) setClientName(current => current || value.name);
+    if (!value) return;
+    if (value.name) setClientName(current => current || value.name);
+    // Her own last WhatsApp number, so she does not type it again.
+    void myBookings().then(list => { const phone = list[0]?.client_phone; if (phone) setClientPhone(current => current || phone); }).catch(() => {});
   };
-  // The account is optional: a failed session check never blocks a booking.
-  useEffect(() => { void loadCustomer().then(applyCustomer).catch(() => {}); }, []);
+  useEffect(() => { void loadCustomer().then(applyCustomer).catch(() => {}).finally(() => setCheckingAccount(false)); }, []);
   
   // Lista dinâmica de serviços vinda do Supabase (Admin)
   const [services, setServices] = useState<Service[]>([]);
@@ -59,6 +63,12 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
         console.error("Erro ao buscar serviços do Supabase:", error);
       } else if (data) {
         setServices(data as Service[]);
+        const draft = preselectedService ? null : readDraft();
+        const service = draft && (data as Service[]).find(item => item.id === draft.serviceId);
+        if (draft && service) {
+          setSelectedService(service); setSelectedDate(draft.date); setSelectedTime(draft.time);
+          setResuming(true); setStep(2);
+        } else clearDraft();
       }
       setLoadingServices(false);
     };
@@ -119,6 +129,20 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
     if (step === 2 && !loadingAvailability && !availabilityError && selectedTime && !validatedTimeslots.some(slot => slot.time === selectedTime && !slot.disabled)) setSelectedTime("");
   }, [validatedTimeslots, selectedTime, step, loadingAvailability, availabilityError]);
 
+  // Back from the sign-in: go on to the confirmation only if the time is still free.
+  useEffect(() => {
+    if (!resuming || step !== 2 || loadingAvailability || availabilityError) return;
+    setResuming(false);
+    if (validatedTimeslots.some(slot => slot.time === selectedTime && !slot.disabled)) setStep(3);
+    else setBookingError("O horário que você tinha escolhido foi ocupado. Escolha outro, por favor.");
+  }, [resuming, step, loadingAvailability, availabilityError, validatedTimeslots, selectedTime]);
+
+  // The sign-in may leave this page, so the choice is kept until the booking is made.
+  useEffect(() => {
+    if (step === 3 && !customer && selectedService && selectedDate && selectedTime) saveDraft({ serviceId: selectedService.id, date: selectedDate, time: selectedTime });
+    else if (step === 4 || (step === 3 && customer)) clearDraft();
+  }, [step, customer, selectedService, selectedDate, selectedTime]);
+
   const calendarDays = useMemo(() => {
     const list = [];
     const dateObj = new Date(`${studioToday()}T12:00:00`);
@@ -143,6 +167,7 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
   }, []);
 
   const handleNextStep = () => {
+    setBookingError("");
     if (step === 1 && selectedService) {
       setStep(2);
     } else if (step === 2 && selectedDate && selectedTime && !loadingAvailability && !availabilityError) {
@@ -163,7 +188,7 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
 
   const handleSubmitBooking = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (submittingRef.current || !selectedService || !selectedDate || !selectedTime || !clientName || !clientPhone) return;
+    if (submittingRef.current || !customer || !selectedService || !selectedDate || !selectedTime || !clientName || !clientPhone) return;
     submittingRef.current = true;
     setSubmitting(true);
     setBookingError("");
@@ -175,7 +200,7 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
         clientName: clientName.trim(), clientPhone,
         createdAt: new Date().toISOString()
       };
-      const { error, status } = await supabase.from('bookings').asCustomer(!!customer).insert({
+      const { error, status } = await supabase.from('bookings').asCustomer(true).insert({
         id: newBooking.id, service_id: newBooking.serviceId,
         service_name: newBooking.serviceName, price: newBooking.price,
         date: newBooking.date, time: newBooking.time,
@@ -191,7 +216,7 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
           setRefreshAvailability(value => value + 1);
         } else if (status === 401) {
           setCustomer(null);
-          setBookingError("Sua sessão expirou. Entre de novo na sua conta ou reserve sem ela.");
+          setBookingError("Sua sessão expirou. Entre de novo para concluir o agendamento.");
         } else {
           setBookingError("Não foi possível reservar. Confira os dados e tente novamente.");
         }
@@ -448,7 +473,7 @@ Aguardo a confirmação da agenda! Obrigada.`;
           <div className="space-y-8" id="wizard-step-3">
             <div className="space-y-1.5">
               <h2 className="text-2xl font-serif text-white tracking-wide uppercase">Pronta para brilhar?</h2>
-              <p className="text-zinc-500 text-xs">Informe seus dados de contato. Seu horário fica sujeito à confirmação da Ana.</p>
+              <p className="text-zinc-500 text-xs">{customer ? "Confira seus dados de contato." : "Falta só entrar na sua conta."} Seu horário fica sujeito à confirmação da Ana.</p>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
@@ -457,16 +482,20 @@ Aguardo a confirmação da agenda! Obrigada.`;
               <div className="p-4 rounded border border-zinc-800 bg-zinc-950 text-sm text-zinc-300" id="wizard-account">
                 {customer ? (
                   <p>Você está na conta <strong className="font-semibold text-white break-all">{customer.email}</strong>. Este agendamento vai aparecer em Minha conta.</p>
+                ) : checkingAccount ? (
+                  <p role="status">Verificando sua conta…</p>
                 ) : (
                   <div className="space-y-4">
-                    <p>Quer acompanhar este agendamento pelo site? Entre ou crie sua conta antes de reservar. É opcional.</p>
-                    <button type="button" className="text-[#dec0b3] underline py-1" aria-expanded={showAccount} onClick={() => setShowAccount(value => !value)}>{showAccount ? "Continuar sem conta" : "Entrar ou criar conta"}</button>
-                    {showAccount && <AccountForm onSignedIn={value => { applyCustomer(value); setShowAccount(false); }} />}
+                    <div className="space-y-1">
+                      <h3 className="font-serif text-lg text-white">Entre para reservar</h3>
+                      <p>Sua escolha fica guardada. Com a conta, você acompanha a confirmação e junta selos.</p>
+                    </div>
+                    <AccountForm onSignedIn={value => { setBookingError(""); applyCustomer(value); }} />
                   </div>
                 )}
               </div>
               {/* Form entries */}
-              <form onSubmit={handleSubmitBooking} className="space-y-5" id="wizard-auth-form">
+              {customer ? <form onSubmit={handleSubmitBooking} className="space-y-5" id="wizard-auth-form">
                 
                 <div className="space-y-2">
                   <label htmlFor="client-name" className="text-xs font-semibold tracking-wider text-zinc-300 uppercase block">Seu Nome Completo:</label>
@@ -557,7 +586,7 @@ Aguardo a confirmação da agenda! Obrigada.`;
                   </button>
                 </div>
 
-              </form>
+              </form> : <button type="button" onClick={handlePrevStep} className="text-sm text-zinc-300 underline py-2">Voltar e trocar o horário</button>}
               </div>
 
               {/* Booking Summary Box: Right side */}

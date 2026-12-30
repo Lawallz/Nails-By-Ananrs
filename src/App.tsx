@@ -10,9 +10,14 @@ const AdminView = lazy(() => import("./components/AdminView").then(m => ({defaul
 const AdminProtected = lazy(() => import("./components/AdminProtected").then(m => ({default:m.AdminProtected})));
 import { Sparkles, Calendar, Heart, ShieldAlert, Award, FileText, CheckCircle2, Phone, Smile } from "lucide-react";
 import { Service, Booking } from "./types";
+import { readDraft } from "./lib/bookingDraft";
 
 export default function App() {
-  const [activeTab, setTab] = useState<string>(() => window.location.pathname === "/minha-conta" ? "conta" : "inicio");
+  const [activeTab, setTab] = useState<string>(() => {
+    if (window.location.pathname !== "/minha-conta") return "inicio";
+    // Back from the sign-in with a booking in progress: continue where she stopped.
+    return !new URLSearchParams(window.location.search).has("token") && readDraft() ? "agendar" : "conta";
+  });
   const setActiveTab = (tab: string) => {
     // The account has its own address, used by the links sent by e-mail.
     window.history.replaceState({}, "", tab === "conta" ? "/minha-conta" : "/");

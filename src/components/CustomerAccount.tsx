@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { supabase, myBookings, CustomerBooking } from "../lib/supabase";
 import { dateLabel, studioToday } from "../lib/schedule";
+import { StampCard } from "./StampCard";
 
 export type Customer = { name: string; email: string };
 const field = "mt-1.5 w-full h-11 bg-[#090808] border border-zinc-800 rounded px-3 text-base text-zinc-200 focus:outline-none focus:border-[#dec0b3]";
@@ -23,6 +24,20 @@ const messages: Record<string, string> = {
   over_request_rate_limit: "Muitas tentativas. Aguarde alguns minutos.",
 };
 
+// Google refuses sign-ins inside the browsers embedded in Instagram, Facebook and TikTok.
+const embeddedBrowser = () => /Instagram|FBAN|FBAV|FB_IAB|musical_ly|BytedanceWebview|TikTok/i.test(navigator.userAgent);
+function takeSignInError() {
+  const url = new URL(window.location.href);
+  if (!url.searchParams.has("error")) return "";
+  const code = url.searchParams.get("error") || "";
+  url.searchParams.delete("error"); url.searchParams.delete("error_description");
+  window.history.replaceState({}, "", url.pathname + url.search);
+  if (code === "access_denied") return "";
+  if (/token|expired/i.test(code)) return "Este link expirou ou já foi usado. Peça um novo ou entre com sua conta.";
+  return "Não foi possível entrar com o Google. Tente de novo ou use seu e-mail.";
+}
+const GoogleLogo = () => <svg aria-hidden="true" viewBox="0 0 24 24" className="w-5 h-5 shrink-0"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5a5.5 5.5 0 0 1-2.4 3.6v3h3.9c2.2-2.1 3.5-5.2 3.5-8.8z" /><path fill="#34A853" d="M12 24c3.2 0 6-1.1 7.9-2.9l-3.9-3c-1 .7-2.4 1.2-4 1.2-3.1 0-5.8-2.1-6.7-5H1.3v3.1A12 12 0 0 0 12 24z" /><path fill="#FBBC05" d="M5.3 14.3a7.2 7.2 0 0 1 0-4.6V6.6h-4a12 12 0 0 0 0 10.8z" /><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8L20 3.2A12 12 0 0 0 1.3 6.6l4 3.1c.9-2.9 3.6-4.9 6.7-4.9z" /></svg>;
+
 type Mode = "login" | "signup" | "forgot" | "reset";
 export function AccountForm({ onSignedIn, resetToken }: { onSignedIn: (customer: Customer) => void; resetToken?: string | null }) {
   const [mode, setMode] = useState<Mode>(resetToken ? "reset" : "login");
@@ -30,9 +45,21 @@ export function AccountForm({ onSignedIn, resetToken }: { onSignedIn: (customer:
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(takeSignInError);
   const [notice, setNotice] = useState("");
   const change = (next: Mode) => { setMode(next); setError(""); setNotice(""); setPassword(""); };
+
+  const google = async () => {
+    if (busy) return;
+    setBusy(true); setError(""); setNotice("");
+    const back = `${window.location.origin}/minha-conta`;
+    try {
+      const { error } = await supabase.auth.getBetterAuthInstance().signIn.social({ provider: "google", callbackURL: back, errorCallbackURL: back });
+      if (error) throw error;
+      // The page is leaving for Google; if she comes back with the browser's button, the form works again.
+      window.setTimeout(() => setBusy(false), 8000);
+    } catch { setBusy(false); setError("Não foi possível abrir o Google agora. Tente de novo ou use seu e-mail."); }
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -73,6 +100,12 @@ export function AccountForm({ onSignedIn, resetToken }: { onSignedIn: (customer:
 
   const action = { login: "Entrar", signup: "Criar conta", forgot: "Enviar link", reset: "Salvar nova senha" }[mode];
   return <div className="space-y-4 text-left">
+    {(mode === "login" || mode === "signup") && <>
+      {embeddedBrowser()
+        ? <p className="text-sm text-zinc-300">Para entrar com o Google, abra o site no Safari ou no Chrome. Por aqui, use seu e-mail.</p>
+        : <button type="button" onClick={() => void google()} aria-disabled={busy} className="w-full min-h-12 flex items-center justify-center gap-3 rounded-sm bg-white hover:bg-zinc-200 text-zinc-900 font-semibold text-sm py-3 px-6 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#dec0b3]"><GoogleLogo />Continuar com o Google</button>}
+      <div className="flex items-center gap-3 text-xs text-zinc-400"><span className="h-px flex-1 bg-zinc-800" />ou use seu e-mail<span className="h-px flex-1 bg-zinc-800" /></div>
+    </>}
     <form onSubmit={submit} className="space-y-4">
       <fieldset disabled={busy} className="space-y-4">
         {mode === "signup" && <label className="block text-sm text-zinc-300">Seu nome<input className={field} required minLength={2} maxLength={120} autoComplete="name" value={name} onChange={e => setName(e.target.value)} /></label>}
@@ -126,7 +159,7 @@ export function CustomerAccount({ onBook }: { onBook: () => void }) {
 
   if (checking) return <p role="status" className="p-12 text-center text-zinc-400">Carregando sua conta…</p>;
   if (!customer) return <section className="max-w-md mx-auto px-4 py-10 space-y-6 text-left">
-    <div className="space-y-2"><h2 className="text-3xl font-serif text-white">Minha conta</h2><p className="text-sm text-zinc-400">Entre para ver seus agendamentos feitos pelo site.</p></div>
+    <div className="space-y-2"><h2 className="text-3xl font-serif text-white">Minha conta</h2><p className="text-sm text-zinc-400">Entre para agendar, acompanhar seus horários e juntar selos.</p></div>
     <AccountForm resetToken={resetToken} onSignedIn={value => { setResetToken(null); setCustomer(value); }} />
   </section>;
 
@@ -145,6 +178,7 @@ export function CustomerAccount({ onBook }: { onBook: () => void }) {
     {error && <div role="alert" className="text-sm text-rose-300"><p>{error}</p><button type="button" className={link} onClick={() => void load()}>Tentar novamente</button></div>}
     {!bookings && !error && <p role="status" className="text-sm text-zinc-400">Carregando agendamentos…</p>}
     {bookings && <>
+      <StampCard stamps={bookings.filter(b => b.status === "completed").length} />
       <div className="space-y-3">
         <h3 className="text-lg text-zinc-200">Próximos</h3>
         {upcoming.length ? <ul className="space-y-3">{upcoming.map(b => <BookingCard key={b.id} booking={b} past={false} />)}</ul> : <p className="text-sm text-zinc-400">Você não tem horário marcado.</p>}

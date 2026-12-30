@@ -18,7 +18,8 @@ const fail = (status:number,message:string):never => {throw Object.assign(new Er
 const q = (s:string) => `"${s}"`;
 export async function executeQuery(db: PoolClient, input:Query, admin:boolean) {
   const { table, action } = input;
-  if (!Object.hasOwn(readable,table) || !['select','insert','update','delete'].includes(action)) fail(400,'Consulta inválida.');
+  // Arrays would pass hasOwn() as text and skip the permission check below.
+  if (typeof table!=='string' || typeof action!=='string' || !Object.hasOwn(readable,table) || !['select','insert','update','delete'].includes(action)) fail(400,'Consulta inválida.');
   if (!admin && (['bookings','booking_payments'].includes(table) ? !(table==='bookings' && action==='insert') : action!=='select')) fail(403,'Acesso restrito à administradora.');
   if (action!=='select' && (!writable[table] || (table==='booking_payments' && action!=='insert') || (table==='bookings' && action==='delete'))) fail(403,'Operação não permitida.');
   const columns=input.columns==='*' || !input.columns ? readable[table] : input.columns.split(',').map(s=>s.trim());

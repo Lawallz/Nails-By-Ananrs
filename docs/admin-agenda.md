@@ -44,3 +44,12 @@ Teste dos cálculos e da exportação: `node --import tsx --test tests/booking-a
 - Agendamentos anteriores continuam **agendados**, sem pagamentos registrados. A administradora deve preencher os status e recebimentos históricos que quiser contabilizar. Não foram inferidos pagamentos ou conclusões.
 
 Testes de banco: `tests/booking-operations.sql` e `tests/admin-agenda.sql`, ambos com rollback das fixtures. As novas tabelas financeiras usam RLS exclusiva da administradora; o site público não tem acesso ao histórico, às observações ou aos pagamentos.
+
+## Contas, clientes e selos
+
+- Agendar pelo site exige conta (Google ou e-mail e senha). A API recusa reservas sem sessão válida; a conta vem sempre da sessão verificada.
+- A escolha de serviço, data e horário fica guardada no aparelho por até uma hora durante o login, sem dados pessoais. Na volta, o horário é conferido de novo.
+- O Google bloqueia login dentro do navegador do Instagram, Facebook e TikTok: ali o site oferece só e-mail e orienta a abrir no Safari ou Chrome.
+- **Clientes** (painel) lista as contas do Neon Auth (`neon_auth."user"`) com WhatsApp, agendamentos e selos. Somente a administradora acessa. Se essa tabela ficar indisponível, mostra apenas quem já agendou com a conta.
+- Cada atendimento **concluído** e vinculado a uma conta vale um selo. O total é calculado dos agendamentos, então corrigir o status corrige os selos. O prêmio do cartão completo ainda não é automático.
+- Agendamentos criados manualmente pela Ana só contam selo quando vêm de **Nova manutenção** de uma cliente com conta.

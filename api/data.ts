@@ -4,6 +4,7 @@ import { clientIp } from '../backend/ip.js';
 import { pool } from '../backend/database.js';
 import { identity } from '../backend/identity.js';
 import { executeQuery } from '../backend/query.js';
+import { listCustomers } from '../backend/customers.js';
 export async function fetch(req: Request) {
   const headers={'Cache-Control':'private, no-store'};
   if(req.method!=='POST')return Response.json({error:{message:'Método inválido.'}},{status:405,headers});
@@ -15,9 +16,15 @@ export async function fetch(req: Request) {
     if(input.action==='my_bookings'){
       // Fixed query scoped to the verified session: no client-supplied filters, no notes or payments.
       if(!user)throw Object.assign(new Error('Entre na sua conta para ver seus agendamentos.'),{status:401});
-      const {rows}=await pool.query('SELECT id,service_name,price,date,time,status FROM public.bookings WHERE user_id=$1 ORDER BY date DESC,time DESC LIMIT 100',[user.id]);
+      const {rows}=await pool.query('SELECT id,service_name,price,date,time,status,client_phone FROM public.bookings WHERE user_id=$1 ORDER BY date DESC,time DESC LIMIT 100',[user.id]);
       return Response.json({data:rows,error:null},{headers});
     }
+    if(input.action==='customers'){
+      if(!user?.admin)throw Object.assign(new Error('Acesso restrito à administradora.'),{status:403});
+      return Response.json({data:await listCustomers(),error:null},{headers});
+    }
+    // Every booking made on the site belongs to a verified account.
+    if(input.table==='bookings'&&input.action==='insert'&&!user)throw Object.assign(new Error('Entre na sua conta para agendar.'),{status:401});
     const ip=clientIp(req);
     if(input.table==='bookings'&&input.action==='insert'&&!user?.admin&&!ip)throw Object.assign(new Error('Não foi possível validar a origem.'),{status:400});
     const key=catalogKey(input,!!user);
